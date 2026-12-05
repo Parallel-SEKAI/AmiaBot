@@ -24,7 +24,7 @@ feat list
 /**
  * 校验是否艾特了机器人
  */
-function isAtBot(message: RecvMessage): boolean {
+export function isAtBot(message: RecvMessage): boolean {
   const firstMsg = message.message?.[0];
   return (
     firstMsg?.type === 'at' &&
