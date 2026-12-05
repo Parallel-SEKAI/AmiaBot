@@ -61,7 +61,8 @@ jobs:
       - name: Export digest
         run: |
           mkdir -p ${{ runner.temp }}/digests
-          touch "${{ runner.temp }}/digests/${{ steps.build.outputs.digest }}"
+          digest="${{ steps.build.outputs.digest }}"
+          touch "${{ runner.temp }}/digests/${digest#sha256:}"
 
       - name: Upload digest
         uses: actions/upload-artifact@v4
@@ -101,7 +102,8 @@ jobs:
       - name: Export digest
         run: |
           mkdir -p ${{ runner.temp }}/digests
-          touch "${{ runner.temp }}/digests/${{ steps.build.outputs.digest }}"
+          digest="${{ steps.build.outputs.digest }}"
+          touch "${{ runner.temp }}/digests/${digest#sha256:}"
 
       - name: Upload digest
         uses: actions/upload-artifact@v4
@@ -138,7 +140,7 @@ jobs:
           docker buildx imagetools create \
             -t xiaocaoooo/amia-bot:latest \
             -t xiaocaoooo/amia-bot:sha-${{ github.sha }} \
-            $(printf 'xiaocaoooo/amia-bot@%s ' *)
+            $(printf 'xiaocaoooo/amia-bot@sha256:%s ' *)
 
       - name: Inspect image
         run: docker buildx imagetools inspect xiaocaoooo/amia-bot:latest
