@@ -34,9 +34,7 @@ describe('StateService', () => {
 
   describe('B站解析去重 hasBilibiliParsedInGroup', () => {
     it('未记录过的视频返回 false', () => {
-      expect(service.hasBilibiliParsedInGroup(100, 'BV1xx411c7mD')).toBe(
-        false
-      );
+      expect(service.hasBilibiliParsedInGroup(100, 'BV1xx411c7mD')).toBe(false);
     });
 
     it('同群同视频记录后 5 分钟内返回 true', () => {
@@ -46,16 +44,12 @@ describe('StateService', () => {
 
     it('同视频另一群未记录，返回 false（群隔离）', () => {
       service.addBilibiliParseRecord(100, 'BV1xx411c7mD');
-      expect(service.hasBilibiliParsedInGroup(200, 'BV1xx411c7mD')).toBe(
-        false
-      );
+      expect(service.hasBilibiliParsedInGroup(200, 'BV1xx411c7mD')).toBe(false);
     });
 
     it('同群另一视频未记录，返回 false', () => {
       service.addBilibiliParseRecord(100, 'BV1xx411c7mD');
-      expect(service.hasBilibiliParsedInGroup(100, 'BV1yy411c7mD')).toBe(
-        false
-      );
+      expect(service.hasBilibiliParsedInGroup(100, 'BV1yy411c7mD')).toBe(false);
     });
 
     it('超过 5 分钟窗口后返回 false', () => {
@@ -66,9 +60,7 @@ describe('StateService', () => {
       nowSpy.mockImplementation(() => now);
       service.addBilibiliParseRecord(100, 'BV1xx411c7mD');
       now += 5 * 60 * 1000; // 5 分钟后
-      expect(service.hasBilibiliParsedInGroup(100, 'BV1xx411c7mD')).toBe(
-        false
-      );
+      expect(service.hasBilibiliParsedInGroup(100, 'BV1xx411c7mD')).toBe(false);
 
       nowSpy.mockRestore();
     });
@@ -83,9 +75,7 @@ describe('StateService', () => {
       now += 5 * 60 * 1000 - 1;
       expect(service.hasBilibiliParsedInGroup(100, 'BV1xx411c7mD')).toBe(true);
       now += 1;
-      expect(service.hasBilibiliParsedInGroup(100, 'BV1xx411c7mD')).toBe(
-        false
-      );
+      expect(service.hasBilibiliParsedInGroup(100, 'BV1xx411c7mD')).toBe(false);
 
       nowSpy.mockRestore();
     });

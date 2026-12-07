@@ -6,13 +6,13 @@ AmiaBot 的 `.github/workflows/push-main.yml` 负责在推送 `main` 分支时�
 
 ## 演进概览
 
-| | 第一版（QEMU，已废弃） | 第二版（当前生效） |
-| --- | --- | --- |
-| 拓扑 | 单个 `docker-build-push` job | `docker-build-amd64` 与 `docker-build-arm64` 并行 + `merge-and-push` 合并 |
-| arm64 构建方式 | amd64 运行器 + QEMU 用户态模拟 | GitHub 原生 arm64 运行器（`ubuntu-24.04-arm`），原生执行 |
-| 产物整合 | 单次构建内直接生成 manifest list 并打标签 | 各架构以匿名 digest 推送，`docker buildx imagetools create` 二次合并打标签 |
-| 并行性 | 两架构串行（同一运行器） | 两架构并行（不同运行器） |
-| 主要风险 | QEMU 模拟编译慢 3~10 倍、可能超时 | 无模拟风险；结构略复杂 |
+|                | 第一版（QEMU，已废弃）                    | 第二版（当前生效）                                                         |
+| -------------- | ----------------------------------------- | -------------------------------------------------------------------------- |
+| 拓扑           | 单个 `docker-build-push` job              | `docker-build-amd64` 与 `docker-build-arm64` 并行 + `merge-and-push` 合并  |
+| arm64 构建方式 | amd64 运行器 + QEMU 用户态模拟            | GitHub 原生 arm64 运行器（`ubuntu-24.04-arm`），原生执行                   |
+| 产物整合       | 单次构建内直接生成 manifest list 并打标签 | 各架构以匿名 digest 推送，`docker buildx imagetools create` 二次合并打标签 |
+| 并行性         | 两架构串行（同一运行器）                  | 两架构并行（不同运行器）                                                   |
+| 主要风险       | QEMU 模拟编译慢 3~10 倍、可能超时         | 无模拟风险；结构略复杂                                                     |
 
 ## 第一版方案：QEMU 模拟（已废弃，演进记录）
 
@@ -46,12 +46,12 @@ build-and-check (ubuntu-latest)
         └─> merge-and-push (ubuntu-latest)
 ```
 
-| job | runs-on | needs | 步骤概要 |
-| --- | --- | --- | --- |
-| `build-and-check` | ubuntu-latest | — | 代码检查（未改动） |
-| `docker-build-amd64` | ubuntu-latest | build-and-check | Checkout → Buildx → Login → build-push-action（仅 amd64，push-by-digest）→ 导出 digest → 上传 artifact `digests-amd64` |
-| `docker-build-arm64` | ubuntu-24.04-arm | build-and-check | 与 amd64 job 完全对称，仅运行器、平台、artifact 名（`digests-arm64`）不同 |
-| `merge-and-push` | ubuntu-latest | build-and-check, docker-build-amd64, docker-build-arm64 | 下载全部 digest（merge-multiple）→ Buildx → Login → `imagetools create` 合并打标签 → `inspect` 验证 |
+| job                  | runs-on          | needs                                                   | 步骤概要                                                                                                               |
+| -------------------- | ---------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `build-and-check`    | ubuntu-latest    | —                                                       | 代码检查（未改动）                                                                                                     |
+| `docker-build-amd64` | ubuntu-latest    | build-and-check                                         | Checkout → Buildx → Login → build-push-action（仅 amd64，push-by-digest）→ 导出 digest → 上传 artifact `digests-amd64` |
+| `docker-build-arm64` | ubuntu-24.04-arm | build-and-check                                         | 与 amd64 job 完全对称，仅运行器、平台、artifact 名（`digests-arm64`）不同                                              |
+| `merge-and-push`     | ubuntu-latest    | build-and-check, docker-build-amd64, docker-build-arm64 | 下载全部 digest（merge-multiple）→ Buildx → Login → `imagetools create` 合并打标签 → `inspect` 验证                    |
 
 两个构建 job 互不依赖、并行执行，这是本方案提速的直接来源；总时长由第一版的"两架构之和"降为"两者之最大值"。
 
@@ -109,6 +109,7 @@ outputs: type=image,name=xiaocaoooo/amia-bot,push-by-digest=true,name-canonical=
   `docker buildx imagetools create -t xiaocaoooo/amia-bot:latest -t xiaocaoooo/amia-bot:sha-<commit> xiaocaoooo/amia-bot@sha256:aaa… xiaocaoooo/amia-bot@sha256:bbb…`
 
   已本地模拟验证：两个文件名恰好展开为两个 `name@digest` 独立参数（占位为 `%s` 而非 `sha256:%s`，因为文件名本身已含 `sha256:` 前缀）。
+
 - `imagetools create` 在 registry API 层面操作：把两个单架构镜像的 manifest 以 descriptor（含 `platform` 字段）列入一个新 OCI image index（manifest list），并为其打上 `-t` 指定的全部标签。全程不下载镜像层，秒级完成。
 - `docker pull xiaocaoooo/amia-bot:latest` 时，客户端按 manifest list 中的 platform descriptor 自动选取当前架构的镜像。
 - 业务标签（`latest`、`sha-<commit>`）仅在 `merge-and-push` 中一次性创建，从机制上消除了并行构建的标签覆盖竞态。
