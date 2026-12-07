@@ -358,11 +358,13 @@ describe('RecvMessage.fromMap 解析', () => {
   let nextMessageId = 100;
 
   /** 构造一条群消息原始数据 */
-  const makeGroupRaw = (opts: {
-    message?: unknown;
-    rawMessage?: string;
-    sender?: any;
-  } = {}) => {
+  const makeGroupRaw = (
+    opts: {
+      message?: unknown;
+      rawMessage?: string;
+      sender?: any;
+    } = {}
+  ) => {
     nextMessageId += 1;
     return {
       message_id: nextMessageId,
