@@ -3,7 +3,11 @@ import logger from '../config/logger.js';
 import type { PoolClient } from 'pg';
 
 export type TimeStatus =
-  'NORMAL' | 'LATE' | 'VERY_LATE' | 'UNREASONABLE' | 'EARLY';
+  | 'NORMAL'
+  | 'LATE'
+  | 'VERY_LATE'
+  | 'UNREASONABLE'
+  | 'EARLY';
 
 export interface SleepRecordResult {
   status: TimeStatus;
