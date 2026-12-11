@@ -117,9 +117,7 @@ describe('SHORT_URL_PATTERN', () => {
   });
 
   it('http 形式的 b23.tv 短链', () => {
-    expect('http://b23.tv/abc123'.match(SHORT_URL_PATTERN)?.[1]).toBe(
-      'abc123'
-    );
+    expect('http://b23.tv/abc123'.match(SHORT_URL_PATTERN)?.[1]).toBe('abc123');
   });
 
   it('转义斜杠形态（CQ 码 / JSON 转义）：https:\\/\\/b23.tv\\/xyz789', () => {
