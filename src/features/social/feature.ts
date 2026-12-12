@@ -141,8 +141,9 @@ export async function init() {
       if (!message.groupId) return;
 
       // 提取被提到的用户
-      const atMsg = message.message.find((m) => m instanceof RecvAtMessage) as
-        RecvAtMessage | undefined;
+      const atMsg = message.message.find(
+        (m): m is RecvAtMessage => m instanceof RecvAtMessage
+      );
       let targetId: number | null = null;
 
       if (atMsg) {

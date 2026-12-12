@@ -114,8 +114,13 @@ export class BrowserService {
 
   private setupLifecycle() {
     const cleanup = async () => {
-      await this.close();
-      process.exit(0);
+      try {
+        await this.close();
+      } catch (error: unknown) {
+        logger.error('[service.browser] Failed to close browser: %s', error);
+      } finally {
+        process.exit(0);
+      }
     };
     process.on('SIGINT', () => {
       void cleanup();
@@ -203,14 +208,30 @@ export class BrowserService {
           }
         });
 
-        return await Promise.race([
-          callback(page),
-          new Promise<never>((_, reject) =>
-            setTimeout(() => reject(new Error('Operation timeout')), timeout)
-          ),
-        ]);
+        let timeoutHandle: NodeJS.Timeout | undefined;
+        try {
+          return await Promise.race([
+            callback(page),
+            new Promise<never>((_, reject) => {
+              timeoutHandle = setTimeout(
+                () => reject(new Error('Operation timeout')),
+                timeout
+              );
+            }),
+          ]);
+        } finally {
+          if (timeoutHandle) clearTimeout(timeoutHandle);
+        }
       } finally {
-        await context.close();
+        try {
+          await context.close();
+        } catch (closeError: unknown) {
+          // 不让关闭失败覆盖原始异常
+          logger.warn(
+            '[service.browser] Failed to close browser context: %s',
+            closeError
+          );
+        }
       }
     });
   }

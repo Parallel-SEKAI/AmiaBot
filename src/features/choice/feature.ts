@@ -5,6 +5,7 @@ import {
   SendMessage,
   SendTextMessage,
 } from '../../onebot/message/send.entity.js';
+import { safeVoid } from '../../utils/safe-async.js';
 
 // Regex to match "选择 <option1> 还是 <option2> [还是 <option3> ...]"
 // Matches "选择" followed by content, then at least one "还是" separator
@@ -45,9 +46,12 @@ export async function init() {
 
       const selected = choices[Math.floor(Math.random() * choices.length)];
 
-      void new SendMessage({
-        message: new SendTextMessage(`当然是${selected}啦`),
-      }).reply(message);
+      safeVoid(
+        new SendMessage({
+          message: new SendTextMessage(`当然是${selected}啦`),
+        }).reply(message),
+        'features/choice/feature.ts'
+      );
     }
   );
 }

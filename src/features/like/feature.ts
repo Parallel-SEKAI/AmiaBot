@@ -6,6 +6,7 @@ import {
   SendMessage,
   SendTextMessage,
 } from '../../onebot/message/send.entity.js';
+import { safeVoid } from '../../utils/safe-async.js';
 
 /**
  * 初始化点赞功能
@@ -30,16 +31,24 @@ export async function init() {
         // Default sends 50 likes (or whatever the default in User.sendLike is, which is 50)
         await user.sendLike();
 
-        void new SendMessage({
-          message: [new SendTextMessage('赞了！')],
-        }).reply(message);
+        safeVoid(
+          new SendMessage({
+            message: [new SendTextMessage('赞了！')],
+          }).reply(message),
+          'features/like/feature.ts'
+        );
       } catch (e) {
         logger.error('[feature.like] Failed to send like: %s', e);
-        void new SendMessage({
-          message: [
-            new SendTextMessage('点赞失败，可能今天已经赞过了或者发生了错误。'),
-          ],
-        }).reply(message);
+        safeVoid(
+          new SendMessage({
+            message: [
+              new SendTextMessage(
+                '点赞失败，可能今天已经赞过了或者发生了错误。'
+              ),
+            ],
+          }).reply(message),
+          'features/like/feature.ts'
+        );
       }
     }
   );

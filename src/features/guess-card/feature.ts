@@ -123,16 +123,22 @@ async function guessCard(data: Record<string, any>) {
   });
 
   // 定时timeout后检查记录，如果还在且状态一致就发送答案并删除记录
-  setTimeout(async () => {
-    const gameState = await getGameState(groupId, 'guess-card');
-    if (
-      gameState &&
-      gameState.answer_data.cardId === answer.cardId &&
-      gameState.answer_data.characterId === answer.characterId
-    ) {
-      await sendAnswer(message, cardInfo, true);
-      await deleteGameState(groupId, 'guess-card');
-    }
+  setTimeout(() => {
+    void (async () => {
+      try {
+        const gameState = await getGameState(groupId, 'guess-card');
+        if (
+          gameState &&
+          gameState.answer_data.cardId === answer.cardId &&
+          gameState.answer_data.characterId === answer.characterId
+        ) {
+          await sendAnswer(message, cardInfo, true);
+          await deleteGameState(groupId, 'guess-card');
+        }
+      } catch (error: unknown) {
+        logger.error('[feature.guess-card] Timeout handler failed: %s', error);
+      }
+    })();
   }, timeout * 1000);
 }
 

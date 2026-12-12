@@ -123,9 +123,13 @@ async function downloadFile(
 
     const fileStream = createWriteStream(filename);
     await new Promise<void>((resolve, reject) => {
-      body.pipe(fileStream);
-      body.on('error', reject);
+      body.on('error', (error) => {
+        fileStream.destroy();
+        reject(error);
+      });
+      fileStream.on('error', reject);
       fileStream.on('finish', resolve);
+      body.pipe(fileStream);
     });
 
     logger.info(

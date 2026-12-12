@@ -324,18 +324,27 @@ async function guessEvent(data: Record<string, any>) {
 
     // 定时timeout后检查记录，如果还在且状态一致就发送答案并删除记录
 
-    setTimeout(async () => {
-      const gameState = await getGameState(groupId, 'guess-event');
+    setTimeout(() => {
+      void (async () => {
+        try {
+          const gameState = await getGameState(groupId, 'guess-event');
 
-      if (
-        gameState &&
-        gameState.answer_data.eventId === answer.eventId &&
-        gameState.answer_data.name === answer.name
-      ) {
-        await sendAnswer(message, eventInfo, true);
+          if (
+            gameState &&
+            gameState.answer_data.eventId === answer.eventId &&
+            gameState.answer_data.name === answer.name
+          ) {
+            await sendAnswer(message, eventInfo, true);
 
-        await deleteGameState(groupId, 'guess-event');
-      }
+            await deleteGameState(groupId, 'guess-event');
+          }
+        } catch (error: unknown) {
+          logger.error(
+            '[feature.guess-event] Timeout handler failed: %s',
+            error
+          );
+        }
+      })();
     }, timeout * 1000);
   } catch (error: unknown) {
     logger.error('[feature.guess-event] Failed to process event:', error);

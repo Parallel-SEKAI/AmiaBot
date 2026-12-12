@@ -7,6 +7,7 @@ import { RecvMessage } from '../../onebot/message/recv.entity.js';
 import logger from '../../config/logger.js';
 import { getRandomComic } from './api.js';
 import { createComicMessages } from './message.js';
+import { safeVoid } from '../../utils/safe-async.js';
 
 /**
  * 初始化漫画查询功能模块
@@ -30,14 +31,20 @@ export async function init() {
       try {
         const comic = await getRandomComic();
 
-        void new SendMessage({
-          message: createComicMessages(comic),
-        }).reply(message);
+        safeVoid(
+          new SendMessage({
+            message: createComicMessages(comic),
+          }).reply(message),
+          'features/comic/feature.ts'
+        );
       } catch (error) {
         logger.error('[feature.comic] Error in comic feature:', error);
-        void new SendMessage({
-          message: new SendTextMessage('获取漫画失败，请稍后重试'),
-        }).reply(message);
+        safeVoid(
+          new SendMessage({
+            message: new SendTextMessage('获取漫画失败，请稍后重试'),
+          }).reply(message),
+          'features/comic/feature.ts'
+        );
       }
     }
   );

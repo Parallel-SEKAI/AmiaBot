@@ -31,58 +31,22 @@ const dbConfig: PoolConfig = {
 };
 
 // 创建连接池
-let pool = new Pool(dbConfig);
+const pool = new Pool(dbConfig);
 
 // 功能开关缓存: key = `${groupId}:${featureName}`, value = boolean
 const featureEnabledCache = new Map<string, boolean>();
 
-// 自动重连配置
-const RECONNECT_INTERVAL = 5000; // 重连间隔（毫秒）
-const MAX_RECONNECT_ATTEMPTS = 5; // 最大重连尝试次数
-let reconnectAttempts = 0;
-
 // 监听连接池错误事件
+// pg 的连接池会自行丢弃出错的空闲连接，并在下次查询时创建新连接。
+// 因此这里只记录日志：不能销毁或重新创建连接池，否则其他模块持有的
+// `export default pool` 引用会指向已关闭的旧连接池，导致后续查询持续失败。
 pool.on('error', (err) => {
-  logger.error('[db] Database connection error:', err);
-
-  // 如果重连尝试次数未达上限，则进行重连
-  if (reconnectAttempts < MAX_RECONNECT_ATTEMPTS) {
-    reconnectAttempts++;
-    logger.info(
-      '[db] Attempting to reconnect to database... (%d/%d)',
-      reconnectAttempts,
-      MAX_RECONNECT_ATTEMPTS
-    );
-
-    // 关闭当前连接池
-    pool.end().catch((endErr) => {
-      logger.error('[db] Failed to close connection pool:', endErr);
-    });
-
-    // 延迟后重新创建连接池
-    setTimeout(() => {
-      pool = new Pool(dbConfig);
-
-      // 重新监听错误事件
-      pool.on('error', (err) => {
-        logger.error('[db] Database reconnection error:', err);
-      });
-
-      logger.info('[db] Database connection pool re-created');
-    }, RECONNECT_INTERVAL);
-  } else {
-    logger.error(
-      '[db] Database reconnection failed, max attempts reached (%d)',
-      MAX_RECONNECT_ATTEMPTS
-    );
-  }
+  logger.error('[db] Idle database client error: %s', err);
 });
 
 // 监听连接池获取连接事件
 pool.on('connect', () => {
   logger.info('[db] Database connected successfully');
-  // 重置重连尝试次数
-  reconnectAttempts = 0;
 });
 
 export default pool;

@@ -40,7 +40,10 @@ export async function init() {
     if (data.user_id === data.self_id) return;
 
     // Check if feature is enabled in the group
-    if (await checkFeatureEnabled(data.group_id, 'welcome')) {
+    try {
+      if (!(await checkFeatureEnabled(data.group_id, 'welcome'))) {
+        return;
+      }
       logger.info(
         '[feature.welcome][Group: %d][User: %d] Welcome new member',
         data.group_id,
@@ -48,23 +51,21 @@ export async function init() {
       );
 
       // Send welcome message with mention
-      try {
-        const randomMessage =
-          welcomeMessages[Math.floor(Math.random() * welcomeMessages.length)];
-        await new SendMessage({
-          groupId: data.group_id,
-          message: [
-            new SendAtMessage(data.user_id),
-            new SendTextMessage(' ' + randomMessage),
-          ],
-        }).send();
-      } catch (error) {
-        logger.error(
-          '[feature.welcome] Failed to send welcome message to group %d: %s',
-          data.group_id,
-          error
-        );
-      }
+      const randomMessage =
+        welcomeMessages[Math.floor(Math.random() * welcomeMessages.length)];
+      await new SendMessage({
+        groupId: data.group_id,
+        message: [
+          new SendAtMessage(data.user_id),
+          new SendTextMessage(' ' + randomMessage),
+        ],
+      }).send();
+    } catch (error) {
+      logger.error(
+        '[feature.welcome] Failed to send welcome message to group %d: %s',
+        data.group_id,
+        error
+      );
     }
   });
 }

@@ -10,6 +10,7 @@ import logger from '../config/logger.js';
 import { config } from '../config/index.js';
 import { checkFeatureEnabled } from '../service/db.js';
 import { convertToSimplified } from '../utils/t2s.js';
+import { safeVoid } from '../utils/safe-async.js';
 
 /**
  * 指令处理器类型
@@ -449,6 +450,122 @@ export class OneBotClient extends EventEmitter {
     }, 10000);
   }
 
+  /**
+   * 处理一条来自 WebSocket 的原始消息：解析、分发事件并匹配指令
+   * 抛出的异常由调用方（onmessage）统一捕获并记录
+   * @param dataStr 原始消息字符串
+   */
+  private handleIncomingMessage(dataStr: string): void {
+    logger.debug('[onebot] Received message: %s', dataStr);
+    const eventData = JSON.parse(dataStr) as Record<string, any>;
+    if (
+      eventData.post_type === 'message' &&
+      eventData.message_type === 'private'
+    ) {
+      return;
+    }
+    this.emit('all', eventData);
+    this.emit(eventData.post_type, eventData);
+    this.emit(`${eventData.post_type}.${eventData.sub_type}`, eventData);
+    if (eventData.post_type === 'message') {
+      const userId = eventData.user_id;
+      const groupId = eventData.group_id;
+
+      // 1. 防止自身触发
+      // Fallback to eventData.self_id if this.qq is not yet populated (startup race)
+      const botId = this.qq || eventData.self_id;
+      if (userId === botId) {
+        return;
+      }
+
+      this.emit(`message.${eventData.message_type}`, eventData);
+      const message = RecvMessage.fromMap(eventData);
+      const text = message.content;
+
+      let stripped = text;
+      for (const prefix of config.prefixes) {
+        if (text.startsWith(prefix)) {
+          stripped = text.slice(prefix.length).trim();
+          break;
+        }
+      }
+
+      const simplifiedStripped = convertToSimplified(stripped);
+
+      const cooldownKey = groupId ? `g${groupId}:u${userId}` : `p${userId}`;
+      const now = Date.now();
+      const lastTrigger = this.commandCooldowns.get(cooldownKey);
+      const isCoolingDown =
+        lastTrigger !== undefined && now - lastTrigger < this.COOLDOWN_MS;
+      if (lastTrigger !== undefined && !isCoolingDown) {
+        this.commandCooldowns.delete(cooldownKey);
+      }
+
+      let matched = false;
+      let matchedSpecificCommand = false;
+      for (const cmd of this.registeredCommands) {
+        const isGeneral =
+          cmd.options?.isGeneral || isGeneralPattern(cmd.pattern);
+        let match: string | RegExpExecArray | undefined;
+
+        if (typeof cmd.pattern === 'string') {
+          if (
+            simplifiedStripped
+              .toLowerCase()
+              .startsWith(cmd.pattern.toLowerCase())
+          ) {
+            match = cmd.pattern;
+          }
+        } else {
+          cmd.pattern.lastIndex = 0;
+          match = cmd.pattern.exec(simplifiedStripped) ?? undefined;
+        }
+
+        if (match === undefined || (!isGeneral && isCoolingDown)) {
+          continue;
+        }
+
+        matched = true;
+        if (!isGeneral) {
+          matchedSpecificCommand = true;
+          logger.debug('[onebot.command] Matched command: %s', cmd.pattern);
+        }
+        if (
+          config.messageMatchLikeFaceId &&
+          !cmd.options?.suppressLike &&
+          !isGeneral
+        ) {
+          safeVoid(
+            message.like(config.messageMatchLikeFaceId.toString()),
+            'onebot/onebot.client.ts'
+          );
+        }
+        cmd.handler(eventData, match).catch((err) => {
+          logger.error(
+            '[onebot.command] Error executing command handler for %s:',
+            cmd.pattern,
+            err
+          );
+        });
+      }
+
+      if (matchedSpecificCommand) {
+        this.commandCooldowns.set(cooldownKey, now);
+      }
+
+      // 如果没有匹配到注册指令，回退到旧的指令检测机制（基于空格分隔）
+      if (!matched && !isCoolingDown) {
+        const command = simplifiedStripped.split(' ')[0].toLowerCase();
+        if (command) {
+          this.commandCooldowns.set(cooldownKey, now);
+          this.emit(`message.command.${command}`, eventData);
+        }
+      }
+    } else if (eventData.post_type === 'notice') {
+      this.emit(`notice.${eventData.notice_type}`, eventData);
+    }
+  }
+
   private connectWebSocket(): void {
     this.ws = new WebSocket(this.wsUrl, {
       headers: {
@@ -469,112 +586,11 @@ export class OneBotClient extends EventEmitter {
 
     this.ws.onmessage = (event) => {
       this.lastMessageTimestamp = Date.now();
-      // console.debug('Received message:', event.data);
-      const dataStr = event.data.toString();
-      logger.debug('[onebot] Received message: %s', dataStr);
-      const eventData = JSON.parse(dataStr) as Record<string, any>;
-      if (
-        eventData.post_type === 'message' &&
-        eventData.message_type === 'private'
-      ) {
-        return;
-      }
-      this.emit('all', eventData);
-      this.emit(eventData.post_type, eventData);
-      this.emit(`${eventData.post_type}.${eventData.sub_type}`, eventData);
-      if (eventData.post_type === 'message') {
-        const userId = eventData.user_id;
-        const groupId = eventData.group_id;
-
-        // 1. 防止自身触发
-        // Fallback to eventData.self_id if this.qq is not yet populated (startup race)
-        const botId = this.qq || eventData.self_id;
-        if (userId === botId) {
-          return;
-        }
-
-        this.emit(`message.${eventData.message_type}`, eventData);
-        const message = RecvMessage.fromMap(eventData);
-        const text = message.content;
-
-        let stripped = text;
-        for (const prefix of config.prefixes) {
-          if (text.startsWith(prefix)) {
-            stripped = text.slice(prefix.length).trim();
-            break;
-          }
-        }
-
-        const simplifiedStripped = convertToSimplified(stripped);
-
-        const cooldownKey = groupId ? `g${groupId}:u${userId}` : `p${userId}`;
-        const now = Date.now();
-        const lastTrigger = this.commandCooldowns.get(cooldownKey);
-        const isCoolingDown =
-          lastTrigger !== undefined && now - lastTrigger < this.COOLDOWN_MS;
-        if (lastTrigger !== undefined && !isCoolingDown) {
-          this.commandCooldowns.delete(cooldownKey);
-        }
-
-        let matched = false;
-        let matchedSpecificCommand = false;
-        for (const cmd of this.registeredCommands) {
-          const isGeneral =
-            cmd.options?.isGeneral || isGeneralPattern(cmd.pattern);
-          let match: string | RegExpExecArray | undefined;
-
-          if (typeof cmd.pattern === 'string') {
-            if (
-              simplifiedStripped
-                .toLowerCase()
-                .startsWith(cmd.pattern.toLowerCase())
-            ) {
-              match = cmd.pattern;
-            }
-          } else {
-            cmd.pattern.lastIndex = 0;
-            match = cmd.pattern.exec(simplifiedStripped) ?? undefined;
-          }
-
-          if (match === undefined || (!isGeneral && isCoolingDown)) {
-            continue;
-          }
-
-          matched = true;
-          if (!isGeneral) {
-            matchedSpecificCommand = true;
-            logger.debug('[onebot.command] Matched command: %s', cmd.pattern);
-          }
-          if (
-            config.messageMatchLikeFaceId &&
-            !cmd.options?.suppressLike &&
-            !isGeneral
-          ) {
-            void message.like(config.messageMatchLikeFaceId.toString());
-          }
-          cmd.handler(eventData, match).catch((err) => {
-            logger.error(
-              '[onebot.command] Error executing command handler for %s:',
-              cmd.pattern,
-              err
-            );
-          });
-        }
-
-        if (matchedSpecificCommand) {
-          this.commandCooldowns.set(cooldownKey, now);
-        }
-
-        // 如果没有匹配到注册指令，回退到旧的指令检测机制（基于空格分隔）
-        if (!matched && !isCoolingDown) {
-          const command = simplifiedStripped.split(' ')[0].toLowerCase();
-          if (command) {
-            this.commandCooldowns.set(cooldownKey, now);
-            this.emit(`message.command.${command}`, eventData);
-          }
-        }
-      } else if (eventData.post_type === 'notice') {
-        this.emit(`notice.${eventData.notice_type}`, eventData);
+      try {
+        this.handleIncomingMessage(event.data.toString());
+      } catch (error: unknown) {
+        // 单条消息处理失败不应影响连接与进程
+        logger.error('[onebot] Failed to handle incoming message: %s', error);
       }
     };
 
@@ -706,19 +722,22 @@ export class OneBotClient extends EventEmitter {
   }
 
   public async echoMessage(eventData: Record<string, any>) {
-    switch (eventData.post_type) {
-      case 'message':
-        switch (eventData.message_type) {
-          case 'group':
-            logger.info(
-              '[onebot.recv][Group: %d][User: %d] %s%s: %s',
-              eventData.group_id,
-              eventData.user_id,
-              `(${eventData.group_name}) `,
-              eventData.sender.card || eventData.sender.nickname,
-              eventData.raw_message
-            );
-        }
+    try {
+      if (
+        eventData.post_type === 'message' &&
+        eventData.message_type === 'group'
+      ) {
+        logger.info(
+          '[onebot.recv][Group: %d][User: %d] %s%s: %s',
+          eventData.group_id,
+          eventData.user_id,
+          `(${eventData.group_name}) `,
+          eventData.sender?.card || eventData.sender?.nickname,
+          eventData.raw_message
+        );
+      }
+    } catch (error: unknown) {
+      logger.error('[onebot] Failed to echo message: %s', error);
     }
   }
 }
