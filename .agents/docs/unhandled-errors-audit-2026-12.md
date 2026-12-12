@@ -42,14 +42,14 @@ EventEmitter 不会处理 async 监听器返回的 rejected Promise。
 
 ## 二、中低风险
 
-| 位置 | 问题 |
-| --- | --- |
-| `features/bilibili/download.ts` 约 125-129 行 | `body.pipe(fileStream)` 没有监听 `fileStream` 的 `error`，磁盘满或权限问题会触发未监听的 error 事件，进程退出 |
-| `features/guess-song/feature.ts` `downloadFile`（约 60-92 行） | `createWriteStream` 的 `error` 监听器只在收到响应后才注册；`response` 自身没有 `error` 监听；状态码非 200 时 fileStream 未关闭 |
-| `service/browser.ts` `setupLifecycle`（约 116-125 行） | `void cleanup()` 中 `this.close()` 抛错会成为 unhandled rejection |
-| `service/browser.ts` `usePage` 的超时 Promise | `setTimeout` 未清理，`finally` 中 `context.close()` 抛错会覆盖原始异常 |
-| `server/health.ts` | `http.Server` 没有 `error` 监听，8080 端口被占用会直接抛 uncaughtException |
-| `service/db.ts` `pool.on('error')` | 重连后 `pool = new Pool(...)`，但 `export default pool` 导出的是旧对象，其他模块仍使用已 `end()` 的旧连接池，后续查询持续失败；新池也未重新绑定 `connect` 监听 |
+| 位置                                                           | 问题                                                                                                                                                           |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `features/bilibili/download.ts` 约 125-129 行                  | `body.pipe(fileStream)` 没有监听 `fileStream` 的 `error`，磁盘满或权限问题会触发未监听的 error 事件，进程退出                                                  |
+| `features/guess-song/feature.ts` `downloadFile`（约 60-92 行） | `createWriteStream` 的 `error` 监听器只在收到响应后才注册；`response` 自身没有 `error` 监听；状态码非 200 时 fileStream 未关闭                                 |
+| `service/browser.ts` `setupLifecycle`（约 116-125 行）         | `void cleanup()` 中 `this.close()` 抛错会成为 unhandled rejection                                                                                              |
+| `service/browser.ts` `usePage` 的超时 Promise                  | `setTimeout` 未清理，`finally` 中 `context.close()` 抛错会覆盖原始异常                                                                                         |
+| `server/health.ts`                                             | `http.Server` 没有 `error` 监听，8080 端口被占用会直接抛 uncaughtException                                                                                     |
+| `service/db.ts` `pool.on('error')`                             | 重连后 `pool = new Pool(...)`，但 `export default pool` 导出的是旧对象，其他模块仍使用已 `end()` 的旧连接池，后续查询持续失败；新池也未重新绑定 `connect` 监听 |
 
 ## 三、已确认安全的位置
 
