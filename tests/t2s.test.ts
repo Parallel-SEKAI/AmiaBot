@@ -49,7 +49,9 @@ describe('convertToSimplified', () => {
     });
 
     it('中英数字混排时仅转换中文部分', () => {
-      expect(convertToSimplified('Hello 世界 123 號')).toBe('Hello 世界 123 号');
+      expect(convertToSimplified('Hello 世界 123 號')).toBe(
+        'Hello 世界 123 号'
+      );
     });
   });
 
