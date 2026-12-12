@@ -6,23 +6,23 @@
 
 ### 总览
 
-| 严重程度 | 数量 | 生产运行时依赖         | 构建工具链                  |
-| -------- | ---- | ---------------------- | --------------------------- |
-| critical | 5    | 3（全部为 handlebars） | 2（vitest / cross-spawn×2） |
-| high     | 37   | 8                      | 29                          |
-| medium   | 33   | 0                      | 33                          |
-| low      | 5    | 0                      | 5                           |
+| 严重程度 | 数量 | 生产运行时依赖 | 构建工具链 |
+| --- | --- | --- | --- |
+| critical | 5 | 3（全部为 handlebars） | 2（vitest / cross-spawn×2） |
+| high | 37 | 8 | 29 |
+| medium | 33 | 0 | 33 |
+| low | 5 | 0 | 5 |
 
 ### 生产依赖中的关键漏洞（按优先级）
 
-| 依赖                | 严重程度         | 问题                                                             | 修复版本 | 说明                                                 |
-| ------------------- | ---------------- | ---------------------------------------------------------------- | -------- | ---------------------------------------------------- |
-| `handlebars ^4.7.8` | critical ×3      | JavaScript Injection via AST Type Confusion / Own Property Check | 4.7.10   | **实际上 src/ 中零引用（未使用依赖），直接移除即可** |
-| `ws ^8.19.0`        | high ×2          | 内存耗尽 DoS（pong 帧 / 微小分片）                               | 8.23.0   | OneBot WebSocket 连接使用                            |
-| `sharp ^0.34.5`     | high ×5          | 继承 libvips / libheif / librsvg 的 CVE                          | 0.35.5   | 处理外部图片（B 站封面等）                           |
-| `zod ^4.3.6`        | high             | 校验超大常量时内存耗尽                                           | 4.6.6    | 配置与 chat 解析使用                                 |
-| `joi ^18.0.2`       | high ×2 + medium | ReDoS / 原型替换                                                 | 18.3.1   | **src/ 中零引用，可移除**                            |
-| `js-yaml ^4.1.1`    | high ×3          | YAML merge key 二次方 CPU DoS                                    | 4.3.2    | auto-reply 读取本地 YAML                             |
+| 依赖 | 严重程度 | 问题 | 修复版本 | 说明 |
+| --- | --- | --- | --- | --- |
+| `handlebars ^4.7.8` | critical ×3 | JavaScript Injection via AST Type Confusion / Own Property Check | 4.7.10 | **实际上 src/ 中零引用（未使用依赖），直接移除即可** |
+| `ws ^8.19.0` | high ×2 | 内存耗尽 DoS（pong 帧 / 微小分片） | 8.23.0 | OneBot WebSocket 连接使用 |
+| `sharp ^0.34.5` | high ×5 | 继承 libvips / libheif / librsvg 的 CVE | 0.35.5 | 处理外部图片（B 站封面等） |
+| `zod ^4.3.6` | high | 校验超大常量时内存耗尽 | 4.6.6 | 配置与 chat 解析使用 |
+| `joi ^18.0.2` | high ×2 + medium | ReDoS / 原型替换 | 18.3.1 | **src/ 中零引用，可移除** |
+| `js-yaml ^4.1.1` | high ×3 | YAML merge key 二次方 CPU DoS | 4.3.2 | auto-reply 读取本地 YAML |
 
 ### 构建工具链漏洞（摘要）
 
@@ -69,22 +69,22 @@
 
 ### 低危
 
-| 编号 | 问题                                                                                                      | 位置                                                 | 修复                                                                                    |
-| ---- | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| L-1  | 健康检查 8080 监听所有接口、异常回显 error.message                                                        | [src/server/health.ts](src/server/health.ts#L80-L85) | 绑定 `127.0.0.1`；异常仅返回 "DOWN"                                                     |
-| L-2  | 任意消息触发对外请求：b23.tv 短链（放大请求量）；`owner/repo` 宽松正则携带 GITHUB_TOKEN 触发 API 消耗配额 | bilibili/const.ts、github/feature.ts                 | github 解析收紧为 `github.com/` 前缀；加全局限速（现有 1s/用户冷却 + 5 分钟去重已缓解） |
-| L-3  | debug 日志全量打印消息明文与 base64 上传块                                                                | onebot.client.ts:170/261-282/474                     | 生产不输出（现状 level=warn 已缓解）；对 chunk_data/params.message 做截断脱敏           |
+| 编号 | 问题 | 位置 | 修复 |
+| --- | --- | --- | --- |
+| L-1 | 健康检查 8080 监听所有接口、异常回显 error.message | [src/server/health.ts](src/server/health.ts#L80-L85) | 绑定 `127.0.0.1`；异常仅返回 "DOWN" |
+| L-2 | 任意消息触发对外请求：b23.tv 短链（放大请求量）；`owner/repo` 宽松正则携带 GITHUB_TOKEN 触发 API 消耗配额 | bilibili/const.ts、github/feature.ts | github 解析收紧为 `github.com/` 前缀；加全局限速（现有 1s/用户冷却 + 5 分钟去重已缓解） |
+| L-3 | debug 日志全量打印消息明文与 base64 上传块 | onebot.client.ts:170/261-282/474 | 生产不输出（现状 level=warn 已缓解）；对 chunk_data/params.message 做截断脱敏 |
 
 ### 未发现问题的类别（已确认）
 
-| 类别          | 结论                                                                                   |
-| ------------- | -------------------------------------------------------------------------------------- |
-| 硬编码密钥    | 全部凭据经环境变量 + Zod 校验；`.env` 已被 gitignore，git 仅追踪空白模板               |
-| 命令注入      | 唯一 `spawn('ffmpeg', [...])` 数组参数形式、输入全为本地临时文件路径                   |
-| 路径遍历      | BV 号被 `BV_PATTERN` 限定字母数字；浏览器 `assets://` 路由有规范的遍历防护（正面实践） |
-| SQL 注入      | 全部查询 `$n` 参数化；唯一插值 `timeField` 为代码内白名单常量                          |
-| XSS/HTML 注入 | 无 dangerouslySetInnerHTML / innerHTML / triple-stache；React renderToString 自动转义  |
-| eval/反序列化 | 无 eval/new Function/vm；js-yaml v4 默认 safe schema 且输入为本地配置                  |
+| 类别 | 结论 |
+| --- | --- |
+| 硬编码密钥 | 全部凭据经环境变量 + Zod 校验；`.env` 已被 gitignore，git 仅追踪空白模板 |
+| 命令注入 | 唯一 `spawn('ffmpeg', [...])` 数组参数形式、输入全为本地临时文件路径 |
+| 路径遍历 | BV 号被 `BV_PATTERN` 限定字母数字；浏览器 `assets://` 路由有规范的遍历防护（正面实践） |
+| SQL 注入 | 全部查询 `$n` 参数化；唯一插值 `timeField` 为代码内白名单常量 |
+| XSS/HTML 注入 | 无 dangerouslySetInnerHTML / innerHTML / triple-stache；React renderToString 自动转义 |
+| eval/反序列化 | 无 eval/new Function/vm；js-yaml v4 默认 safe schema 且输入为本地配置 |
 
 ### 正面实践（值得保持）
 

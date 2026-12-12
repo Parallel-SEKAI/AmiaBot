@@ -82,9 +82,7 @@ describe('SocialService 参数化查询安全性', () => {
 
     const [sql, params] = nthCall(0);
     expect(sql).toContain('LIMIT 10');
-    expect(sql).toContain(
-      'WHERE group_id = $1 AND (user_id_a = $2 OR user_id_b = $2)'
-    );
+    expect(sql).toContain('WHERE group_id = $1 AND (user_id_a = $2 OR user_id_b = $2)');
     expect(params).toEqual([200, 1001]);
   });
 });
@@ -173,7 +171,9 @@ describe('SocialService.marry', () => {
 
   it('今日已匹配时直接返回旧结果（幂等）', async () => {
     queryMock.mockResolvedValue({
-      rows: [{ user_id: 1001, target_id: 2002, favorability: 88 }],
+      rows: [
+        { user_id: 1001, target_id: 2002, favorability: 88 },
+      ],
     });
 
     const result = await SocialService.marry(1, 1001);
@@ -255,9 +255,7 @@ describe('SocialService.marry', () => {
     // 第 4 次调用：addFavorability，sortUsers 强制小 ID 在前
     const [favorSql, favorParams] = nthCall(3);
     expect(favorSql).toContain('INSERT INTO user_relationships');
-    expect(favorSql).toContain(
-      'DO UPDATE SET favorability = LEAST(5000, GREATEST(-1000, user_relationships.favorability + $4))'
-    );
+    expect(favorSql).toContain('DO UPDATE SET favorability = LEAST(5000, GREATEST(-1000, user_relationships.favorability + $4))');
     // 1001 < 2002，参数顺序 [idA, idB, groupId, bonus]
     expect(favorParams[0]).toBe(1001);
     expect(favorParams[1]).toBe(2002);
@@ -288,9 +286,7 @@ describe('SocialService.marry', () => {
 
   it('随机抽取：排除自己与机器人后无可选成员返回 null', async () => {
     queryMock.mockResolvedValue({ rows: [] });
-    actionMock.mockResolvedValue({
-      data: [{ user_id: 1001 }, { user_id: 9999 }],
-    });
+    actionMock.mockResolvedValue({ data: [{ user_id: 1001 }, { user_id: 9999 }] });
 
     const result = await SocialService.marry(1, 1001);
     expect(result).toBeNull();
@@ -302,9 +298,7 @@ describe('SocialService.marry', () => {
       .mockResolvedValueOnce({
         rows: [{ user_id: 1002, target_id: 1003 }], // 已匹配集合
       });
-    actionMock.mockResolvedValue({
-      data: [{ user_id: 1002 }, { user_id: 1003 }],
-    });
+    actionMock.mockResolvedValue({ data: [{ user_id: 1002 }, { user_id: 1003 }] });
 
     const result = await SocialService.marry(1, 1001);
     expect(result).toBeNull();
@@ -319,9 +313,7 @@ describe('SocialService.marry', () => {
       })
       .mockResolvedValueOnce({ rows: [] }) // INSERT 互动
       .mockResolvedValueOnce({ rows: [{ favorability: 201 }] }); // addFavorability
-    actionMock.mockResolvedValue({
-      data: [{ user_id: 1001 }, { user_id: 1002 }, { user_id: 1003 }],
-    });
+    actionMock.mockResolvedValue({ data: [{ user_id: 1001 }, { user_id: 1002 }, { user_id: 1003 }] });
     // Fisher-Yates 不触发（members <= 500），仅抽取一枚随机数
     const randomSpy = vi.spyOn(Math, 'random').mockReturnValue(0.9);
 
@@ -433,9 +425,7 @@ describe('SocialService.divorce', () => {
 
     // DELETE 参数为记录主键
     const [deleteSql, deleteParams] = nthCall(1);
-    expect(deleteSql).toContain(
-      'DELETE FROM user_daily_interactions WHERE id = $1'
-    );
+    expect(deleteSql).toContain('DELETE FROM user_daily_interactions WHERE id = $1');
     expect(deleteParams).toEqual([777]);
 
     // relQuery 以 sortUsers 排序后的 (idA, idB) 查询
@@ -450,9 +440,7 @@ describe('SocialService.divorce', () => {
 
   it('好感较低时 penalty 固定为 50（20% 不足下限时）', async () => {
     queryMock
-      .mockResolvedValueOnce({
-        rows: [{ id: 1, user_id: 1001, target_id: 2002 }],
-      })
+      .mockResolvedValueOnce({ rows: [{ id: 1, user_id: 1001, target_id: 2002 }] })
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [{ favorability: 100 }] }) // 20% = 20 < 50
       .mockResolvedValueOnce({ rows: [{ favorability: 50 }] });
@@ -463,9 +451,7 @@ describe('SocialService.divorce', () => {
 
   it('无关系记录时 penalty 固定 50', async () => {
     queryMock
-      .mockResolvedValueOnce({
-        rows: [{ id: 1, user_id: 1001, target_id: 2002 }],
-      })
+      .mockResolvedValueOnce({ rows: [{ id: 1, user_id: 1001, target_id: 2002 }] })
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [] }) // relQuery 无记录
       .mockResolvedValueOnce({ rows: [{ favorability: 1 }] });
@@ -476,9 +462,7 @@ describe('SocialService.divorce', () => {
 
   it('record 中 user_id 是对方时正确换算 targetId', async () => {
     queryMock
-      .mockResolvedValueOnce({
-        rows: [{ id: 1, user_id: 2002, target_id: 1001 }],
-      })
+      .mockResolvedValueOnce({ rows: [{ id: 1, user_id: 2002, target_id: 1001 }] })
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [{ favorability: 0 }] });

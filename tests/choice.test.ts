@@ -143,7 +143,10 @@ describe('choice feature', () => {
     it('多次调用 handler 稳定完成不抛错（200 次随机抽样）', async () => {
       let completed = 0;
       for (let i = 0; i < 200; i++) {
-        await handler(makeRaw('选择 A 还是 B'), '选择 A 还是 B'.match(pattern));
+        await handler(
+          makeRaw('选择 A 还是 B'),
+          '选择 A 还是 B'.match(pattern)
+        );
         completed++;
       }
       expect(completed).toBe(200);
