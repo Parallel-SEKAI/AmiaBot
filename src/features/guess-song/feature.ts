@@ -64,15 +64,26 @@ async function downloadFile(url: string, filePath: string): Promise<void> {
     const client = url.startsWith('https') ? https : http;
     const fileStream = fs.createWriteStream(filePath);
 
+    let failed = false;
+
+    // 先 reject，再销毁写入流并清理不完整的文件。
+    // 使用 destroy() 而不是 close()：close() 会让可写流 end 并触发 'finish'，
+    // 从而在失败路径上错误地 resolve。
+    const fail = (error: Error): void => {
+      if (failed) return;
+      failed = true;
+      reject(error);
+      fileStream.destroy();
+      safeUnlink(filePath).catch(() => undefined);
+    };
+
     // 写入流错误需要尽早监听，否则未监听的 error 事件会导致进程退出
     fileStream.on('error', (error: Error) => {
-      fileStream.close();
-      safeUnlink(filePath)
-        .catch(() => undefined) // 删除不完整的文件
-        .finally(() => reject(new Error(`写入文件失败: ${error.message}`)));
+      fail(new Error(`写入文件失败: ${error.message}`));
     });
 
     fileStream.on('finish', () => {
+      if (failed) return;
       fileStream.close();
       resolve();
     });
@@ -81,29 +92,18 @@ async function downloadFile(url: string, filePath: string): Promise<void> {
       .get(url, (response: import('http').IncomingMessage) => {
         if (response.statusCode !== 200) {
           response.resume();
-          fileStream.close();
-          safeUnlink(filePath)
-            .catch(() => undefined)
-            .finally(() =>
-              reject(new Error(`下载失败，状态码: ${response.statusCode}`))
-            );
+          fail(new Error(`下载失败，状态码: ${response.statusCode}`));
           return;
         }
 
         response.on('error', (error: Error) => {
-          fileStream.destroy();
-          safeUnlink(filePath)
-            .catch(() => undefined)
-            .finally(() => reject(new Error(`响应读取失败: ${error.message}`)));
+          fail(new Error(`响应读取失败: ${error.message}`));
         });
 
         response.pipe(fileStream);
       })
       .on('error', (error: Error) => {
-        fileStream.close();
-        safeUnlink(filePath) // 删除不完整的文件
-          .catch(() => undefined)
-          .finally(() => reject(new Error(`请求失败: ${error.message}`)));
+        fail(new Error(`请求失败: ${error.message}`));
       });
   });
 }
