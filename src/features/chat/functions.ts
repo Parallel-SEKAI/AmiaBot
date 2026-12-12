@@ -11,6 +11,7 @@ import {
   NeteaseSearchResponse,
   NeteaseSearchResult,
 } from '../../service/netease/api.js';
+import { safeVoid } from '../../utils/safe-async.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -154,8 +155,11 @@ export async function sendMusic(
     throw new Error('Failed to get music url: url is empty');
   }
 
-  void new SendMessage({ message: new SendRecordMessage(url) }).send({
-    recvMessage: message,
-  });
+  safeVoid(
+    new SendMessage({ message: new SendRecordMessage(url) }).send({
+      recvMessage: message,
+    }),
+    'features/chat/functions.ts'
+  );
   return 'OK';
 }

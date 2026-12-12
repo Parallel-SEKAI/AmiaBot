@@ -10,17 +10,21 @@ import { functions } from './functions.js';
 export async function init() {
   logger.info('[feature] Init poke feature');
   onebot.on('notice.poke', async (data) => {
-    if (data.target_id == onebot.qq) {
-      if (await checkFeatureEnabled(data.group_id, 'poke')) {
-        const func = functions[Math.floor(Math.random() * functions.length)];
-        logger.info(
-          '[feature.poke.%s][Group: %d][User: %d]',
-          func.name,
-          data.group_id,
-          data.user_id
-        );
-        await func(data.group_id, data.user_id);
+    try {
+      if (data.target_id == onebot.qq) {
+        if (await checkFeatureEnabled(data.group_id, 'poke')) {
+          const func = functions[Math.floor(Math.random() * functions.length)];
+          logger.info(
+            '[feature.poke.%s][Group: %d][User: %d]',
+            func.name,
+            data.group_id,
+            data.user_id
+          );
+          await func(data.group_id, data.user_id);
+        }
       }
+    } catch (error: unknown) {
+      logger.error('[feature.poke] Failed to handle poke notice: %s', error);
     }
   });
 }

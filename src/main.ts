@@ -4,6 +4,10 @@ import logger from './config/logger.js';
 import { init as initFeatures } from './features/index.js';
 import { onebot } from './onebot/index.js';
 import { startHealthCheckServer } from './server/health.js';
+import { installGlobalErrorHandlers } from './utils/safe-async.js';
+
+// 进程级兜底：记录未处理的 rejection / 异常，避免单个功能出错导致整个 Bot 退出
+installGlobalErrorHandlers();
 
 /**
  * 应用程序主入口函数

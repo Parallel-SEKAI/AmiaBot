@@ -11,6 +11,7 @@ import {
 } from '../../onebot/message/send.entity.js';
 import { parseCommandLineArgs } from '../../utils/index.js';
 import { checkFeatureEnabled, setFeatureEnabled } from '../../service/db.js';
+import { safeVoid } from '../../utils/safe-async.js';
 
 const HELP_CONTENT = `
 请输入命令
@@ -38,9 +39,12 @@ export function isAtBot(message: RecvMessage): boolean {
 async function handleFeatCommand(message: RecvMessage, args: string[]) {
   const groupId = message.groupId;
   if (!groupId) {
-    void new SendMessage({
-      message: new SendTextMessage('该命令仅支持群聊使用'),
-    }).reply(message);
+    safeVoid(
+      new SendMessage({
+        message: new SendTextMessage('该命令仅支持群聊使用'),
+      }).reply(message),
+      'features/controller/feature.ts'
+    );
     return;
   }
 
@@ -67,8 +71,9 @@ async function handleFeatCommand(message: RecvMessage, args: string[]) {
 
     const reply =
       `当前已加载功能模块：\n已开启：\n${enabled.length > 0 ? enabled.join('\n') : '无'}\n\n未开启：\n${disabled.length > 0 ? disabled.join('\n') : '无'}`.trim();
-    void new SendMessage({ message: new SendTextMessage(reply) }).reply(
-      message
+    safeVoid(
+      new SendMessage({ message: new SendTextMessage(reply) }).reply(message),
+      'features/controller/feature.ts'
     );
     return;
   }
@@ -76,9 +81,12 @@ async function handleFeatCommand(message: RecvMessage, args: string[]) {
   // 处理 on/off 指令
   if (action === 'on' || action === 'off') {
     if (!target) {
-      void new SendMessage({
-        message: new SendTextMessage(HELP_CONTENT),
-      }).reply(message);
+      safeVoid(
+        new SendMessage({
+          message: new SendTextMessage(HELP_CONTENT),
+        }).reply(message),
+        'features/controller/feature.ts'
+      );
       return;
     }
 
@@ -88,32 +96,44 @@ async function handleFeatCommand(message: RecvMessage, args: string[]) {
       await Promise.all(
         features.map((f) => setFeatureEnabled(groupId, f.name, isEnable))
       );
-      void new SendMessage({
-        message: new SendTextMessage(
-          `已${isEnable ? '开启' : '关闭'}所有功能模块`
-        ),
-      }).reply(message);
+      safeVoid(
+        new SendMessage({
+          message: new SendTextMessage(
+            `已${isEnable ? '开启' : '关闭'}所有功能模块`
+          ),
+        }).reply(message),
+        'features/controller/feature.ts'
+      );
     } else {
       const feature = features.find((f) => f.name === target);
       if (!feature) {
-        void new SendMessage({
-          message: new SendTextMessage(`未找到功能模块 ${target}`),
-        }).reply(message);
+        safeVoid(
+          new SendMessage({
+            message: new SendTextMessage(`未找到功能模块 ${target}`),
+          }).reply(message),
+          'features/controller/feature.ts'
+        );
       } else {
         await setFeatureEnabled(groupId, feature.name, isEnable);
-        void new SendMessage({
-          message: new SendTextMessage(
-            `已${isEnable ? '开启' : '关闭'}功能模块 ${feature.name}`
-          ),
-        }).reply(message);
+        safeVoid(
+          new SendMessage({
+            message: new SendTextMessage(
+              `已${isEnable ? '开启' : '关闭'}功能模块 ${feature.name}`
+            ),
+          }).reply(message),
+          'features/controller/feature.ts'
+        );
       }
     }
     return;
   }
 
   // 兜底回复帮助信息
-  void new SendMessage({ message: new SendTextMessage(HELP_CONTENT) }).reply(
-    message
+  safeVoid(
+    new SendMessage({ message: new SendTextMessage(HELP_CONTENT) }).reply(
+      message
+    ),
+    'features/controller/feature.ts'
   );
 }
 
@@ -149,9 +169,12 @@ export async function init() {
       // 3. 校验指令前缀 (必须是 /bot feat ...)
       // 假设 parseCommandLineArgs 返回的第一个元素是 "/bot" 或类似指令名
       if (args.length < 2 || args[1] !== 'feat') {
-        void new SendMessage({
-          message: new SendTextMessage(HELP_CONTENT),
-        }).reply(message);
+        safeVoid(
+          new SendMessage({
+            message: new SendTextMessage(HELP_CONTENT),
+          }).reply(message),
+          'features/controller/feature.ts'
+        );
         return;
       }
 

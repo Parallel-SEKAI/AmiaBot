@@ -5,6 +5,7 @@ import {
   SendMessage,
   SendTextMessage,
 } from '../../onebot/message/send.entity.js';
+import { safeVoid } from '../../utils/safe-async.js';
 
 const pattern = /^r(\d*)d(\d*)/i;
 
@@ -48,9 +49,12 @@ export async function init() {
       for (let i = 0; i < count; i++) {
         results.push(Math.floor(Math.random() * sides) + 1);
       }
-      void new SendMessage({
-        message: new SendTextMessage(`You rolled: ${results.join(', ')}`),
-      }).reply(message);
+      safeVoid(
+        new SendMessage({
+          message: new SendTextMessage(`You rolled: ${results.join(', ')}`),
+        }).reply(message),
+        'features/dice/feature.ts'
+      );
     }
   );
 }

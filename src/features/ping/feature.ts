@@ -5,6 +5,7 @@ import {
   SendMessage,
   SendTextMessage,
 } from '../../onebot/message/send.entity.js';
+import { safeVoid } from '../../utils/safe-async.js';
 
 /**
  * 初始化 Ping 功能模块
@@ -20,8 +21,11 @@ export async function init() {
       message.rawMessage
     );
 
-    void new SendMessage({
-      message: [new SendTextMessage('pong')],
-    }).reply(message);
+    safeVoid(
+      new SendMessage({
+        message: [new SendTextMessage('pong')],
+      }).reply(message),
+      'features/ping/feature.ts'
+    );
   });
 }

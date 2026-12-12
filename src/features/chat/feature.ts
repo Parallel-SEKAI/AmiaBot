@@ -28,6 +28,7 @@ import {
   getUserInfo,
   updateUserInfo,
 } from './db.js';
+import { safeVoid } from '../../utils/safe-async.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -247,11 +248,14 @@ VIP等级: ${user.vipLevel}
         );
 
         // 6. 发送验证后的响应内容
-        void new SendMessage({
-          message: new SendTextMessage(validatedResponse.dialogue),
-        }).send({
-          recvMessage: message,
-        });
+        safeVoid(
+          new SendMessage({
+            message: new SendTextMessage(validatedResponse.dialogue),
+          }).send({
+            recvMessage: message,
+          }),
+          'features/chat/feature.ts'
+        );
 
         // 7. 存储机器人的回复
         await addChatHistory(
@@ -276,20 +280,26 @@ VIP等级: ${user.vipLevel}
       } catch (error) {
         logger.error('[feature.chat] Failed to parse JSON response:', error);
         // 如果解析失败，回退到直接发送原始文本
-        void new SendMessage({
-          message: new SendTextMessage(responseText),
-        }).send({
-          recvMessage: message,
-        });
+        safeVoid(
+          new SendMessage({
+            message: new SendTextMessage(responseText),
+          }).send({
+            recvMessage: message,
+          }),
+          'features/chat/feature.ts'
+        );
       }
     }
   } catch (error) {
     logger.error('[feature.chat] Failed to process chat message:', error);
     // 发送错误提示
-    void new SendMessage({
-      message: new SendTextMessage('抱歉，我现在有点忙，稍后再和你聊吧。'),
-    }).send({
-      recvMessage: message,
-    });
+    safeVoid(
+      new SendMessage({
+        message: new SendTextMessage('抱歉，我现在有点忙，稍后再和你聊吧。'),
+      }).send({
+        recvMessage: message,
+      }),
+      'features/chat/feature.ts'
+    );
   }
 }

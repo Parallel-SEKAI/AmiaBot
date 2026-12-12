@@ -13,6 +13,7 @@ import logger from '../../config/logger.js';
 import { ReactRenderer } from '../../service/render/react.js';
 import { PjskStickerHelpCard } from '../../components/ui/PjskStickerHelpCard.js';
 import { promises as fs } from 'fs';
+import { safeVoid } from '../../utils/safe-async.js';
 
 const CHARACTERS = [
   'miku',
@@ -85,19 +86,25 @@ export async function init() {
         const apiUrl = buildApiUrl(character, content, index, kwargs);
 
         // 发送图片消息
-        void new SendMessage({
-          message: new SendImageMessage(apiUrl),
-        }).reply(message);
+        safeVoid(
+          new SendMessage({
+            message: new SendImageMessage(apiUrl),
+          }).reply(message),
+          'features/pjsk-sticker/feature.ts'
+        );
       } catch (error) {
         logger.error(
           '[feature.pjsk-sticker] Failed to generate PJSK sticker:',
           error
         );
-        void new SendMessage({
-          message: new SendTextMessage(
-            '贴纸生成失败，请检查参数是否正确或稍后重试'
-          ),
-        }).reply(message);
+        safeVoid(
+          new SendMessage({
+            message: new SendTextMessage(
+              '贴纸生成失败，请检查参数是否正确或稍后重试'
+            ),
+          }).reply(message),
+          'features/pjsk-sticker/feature.ts'
+        );
       }
     }
   );
@@ -173,94 +180,100 @@ async function help(message: RecvMessage) {
     );
 
     // 发送生成的帮助图片
-    void new SendMessage({
-      message: new SendForwardMessage([
-        {
-          type: 'node',
-          data: {
-            userId: onebot.qq,
-            nickname: onebot.nickname,
-            content: [new SendImageMessage(helpImageBuffer)],
-          },
-        } as ForwardMessageNode,
-        {
-          type: 'node',
-          data: {
-            userId: onebot.qq,
-            nickname: onebot.nickname,
-            content: [
-              new SendImageMessage(
-                await fs.readFile('assets/pjsk-sticker/vs.png')
-              ),
-            ],
-          },
-        } as ForwardMessageNode,
-        {
-          type: 'node',
-          data: {
-            userId: onebot.qq,
-            nickname: onebot.nickname,
-            content: [
-              new SendImageMessage(
-                await fs.readFile('assets/pjsk-sticker/ln.png')
-              ),
-            ],
-          },
-        } as ForwardMessageNode,
-        {
-          type: 'node',
-          data: {
-            userId: onebot.qq,
-            nickname: onebot.nickname,
-            content: [
-              new SendImageMessage(
-                await fs.readFile('assets/pjsk-sticker/mmj.png')
-              ),
-            ],
-          },
-        } as ForwardMessageNode,
-        {
-          type: 'node',
-          data: {
-            userId: onebot.qq,
-            nickname: onebot.nickname,
-            content: [
-              new SendImageMessage(
-                await fs.readFile('assets/pjsk-sticker/vbs.png')
-              ),
-            ],
-          },
-        } as ForwardMessageNode,
-        {
-          type: 'node',
-          data: {
-            userId: onebot.qq,
-            nickname: onebot.nickname,
-            content: [
-              new SendImageMessage(
-                await fs.readFile('assets/pjsk-sticker/ws.png')
-              ),
-            ],
-          },
-        } as ForwardMessageNode,
-        {
-          type: 'node',
-          data: {
-            userId: onebot.qq,
-            nickname: onebot.nickname,
-            content: [
-              new SendImageMessage(
-                await fs.readFile('assets/pjsk-sticker/25.png')
-              ),
-            ],
-          },
-        } as ForwardMessageNode,
-      ]),
-    }).reply(message);
+    safeVoid(
+      new SendMessage({
+        message: new SendForwardMessage([
+          {
+            type: 'node',
+            data: {
+              userId: onebot.qq,
+              nickname: onebot.nickname,
+              content: [new SendImageMessage(helpImageBuffer)],
+            },
+          } as ForwardMessageNode,
+          {
+            type: 'node',
+            data: {
+              userId: onebot.qq,
+              nickname: onebot.nickname,
+              content: [
+                new SendImageMessage(
+                  await fs.readFile('assets/pjsk-sticker/vs.png')
+                ),
+              ],
+            },
+          } as ForwardMessageNode,
+          {
+            type: 'node',
+            data: {
+              userId: onebot.qq,
+              nickname: onebot.nickname,
+              content: [
+                new SendImageMessage(
+                  await fs.readFile('assets/pjsk-sticker/ln.png')
+                ),
+              ],
+            },
+          } as ForwardMessageNode,
+          {
+            type: 'node',
+            data: {
+              userId: onebot.qq,
+              nickname: onebot.nickname,
+              content: [
+                new SendImageMessage(
+                  await fs.readFile('assets/pjsk-sticker/mmj.png')
+                ),
+              ],
+            },
+          } as ForwardMessageNode,
+          {
+            type: 'node',
+            data: {
+              userId: onebot.qq,
+              nickname: onebot.nickname,
+              content: [
+                new SendImageMessage(
+                  await fs.readFile('assets/pjsk-sticker/vbs.png')
+                ),
+              ],
+            },
+          } as ForwardMessageNode,
+          {
+            type: 'node',
+            data: {
+              userId: onebot.qq,
+              nickname: onebot.nickname,
+              content: [
+                new SendImageMessage(
+                  await fs.readFile('assets/pjsk-sticker/ws.png')
+                ),
+              ],
+            },
+          } as ForwardMessageNode,
+          {
+            type: 'node',
+            data: {
+              userId: onebot.qq,
+              nickname: onebot.nickname,
+              content: [
+                new SendImageMessage(
+                  await fs.readFile('assets/pjsk-sticker/25.png')
+                ),
+              ],
+            },
+          } as ForwardMessageNode,
+        ]),
+      }).reply(message),
+      'features/pjsk-sticker/feature.ts'
+    );
   } catch (error) {
     logger.error('[feature.pjsk-sticker] Failed to render help image:', error);
-    void new SendMessage({
-      message: new SendTextMessage('获取帮助失败喵~'),
-    }).reply(message);
+    safeVoid(
+      new SendMessage({
+        message: new SendTextMessage('获取帮助失败喵~'),
+      }).reply(message),
+      'features/pjsk-sticker/feature.ts'
+    );
   }
 }

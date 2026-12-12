@@ -77,6 +77,10 @@ export async function startHealthCheckServer(
     }
   });
 
+  server.on('error', (error: Error) => {
+    logger.error('[health-server] Server error: %s', error);
+  });
+
   server.listen(port, () => {
     logger.info(
       '[health-server] Health check server listening on port %d',

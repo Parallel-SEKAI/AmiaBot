@@ -8,14 +8,18 @@ import {
 } from '../../onebot/message/send.entity.js';
 import { getRandomComic } from '../comic/api.js';
 import { createComicMessages } from '../comic/message.js';
+import { safeVoid } from '../../utils/safe-async.js';
 
 export const functions = [sendComic, sendDialog, sendCard];
 
 async function sendComic(groupId: number, _userId: number) {
   const comic = await getRandomComic();
-  void new SendMessage({ message: createComicMessages(comic) }).send({
-    groupId: groupId,
-  });
+  safeVoid(
+    new SendMessage({ message: createComicMessages(comic) }).send({
+      groupId: groupId,
+    }),
+    'features/poke/functions.ts'
+  );
 }
 
 async function sendDialog(groupId: number, _userId: number) {
@@ -30,16 +34,22 @@ async function sendDialog(groupId: number, _userId: number) {
     string,
     any
   >;
-  void new SendMessage({ message: new SendTextMessage(talk.Body) }).send({
-    groupId: groupId,
-  });
-  void new SendMessage({
-    message: new SendRecordMessage(
-      `https://storage.sekai.best/sekai-jp-assets/sound/scenario/voice/${scenarioId}/${talk.Voices[0].VoiceId}.mp3`
-    ),
-  }).send({
-    groupId: groupId,
-  });
+  safeVoid(
+    new SendMessage({ message: new SendTextMessage(talk.Body) }).send({
+      groupId: groupId,
+    }),
+    'features/poke/functions.ts'
+  );
+  safeVoid(
+    new SendMessage({
+      message: new SendRecordMessage(
+        `https://storage.sekai.best/sekai-jp-assets/sound/scenario/voice/${scenarioId}/${talk.Voices[0].VoiceId}.mp3`
+      ),
+    }).send({
+      groupId: groupId,
+    }),
+    'features/poke/functions.ts'
+  );
 }
 
 async function sendCard(groupId: number, _userId: number) {
@@ -55,13 +65,16 @@ async function sendCard(groupId: number, _userId: number) {
     string,
     any
   >;
-  void new SendMessage({
-    message: new SendTextMessage(
-      `${card.prefix}\n${card.cardSkillName}\n${card.gachaPhrase}`
-    ),
-  }).send({
-    groupId: groupId,
-  });
+  safeVoid(
+    new SendMessage({
+      message: new SendTextMessage(
+        `${card.prefix}\n${card.cardSkillName}\n${card.gachaPhrase}`
+      ),
+    }).send({
+      groupId: groupId,
+    }),
+    'features/poke/functions.ts'
+  );
   const cardImageAfterTrainingUrl = `https://storage.sekai.best/sekai-cn-assets/character/member/${card.assetbundleName}/card_after_training.png`;
   const cardImageNormalUrl = `https://storage.sekai.best/sekai-cn-assets/character/member/${card.assetbundleName}/card_normal.png`;
   const cardImageChoiceUrl = [cardImageAfterTrainingUrl, cardImageNormalUrl][
@@ -69,18 +82,24 @@ async function sendCard(groupId: number, _userId: number) {
   ];
   const cardImageRes = await fetch(cardImageChoiceUrl);
   if (cardImageRes.status === 200) {
-    void new SendMessage({
-      message: new SendImageMessage(cardImageChoiceUrl),
-    }).send({
-      groupId: groupId,
-    });
+    safeVoid(
+      new SendMessage({
+        message: new SendImageMessage(cardImageChoiceUrl),
+      }).send({
+        groupId: groupId,
+      }),
+      'features/poke/functions.ts'
+    );
     return;
   } else {
-    void new SendMessage({
-      message: new SendImageMessage(cardImageNormalUrl),
-    }).send({
-      groupId: groupId,
-    });
+    safeVoid(
+      new SendMessage({
+        message: new SendImageMessage(cardImageNormalUrl),
+      }).send({
+        groupId: groupId,
+      }),
+      'features/poke/functions.ts'
+    );
     return;
   }
 }

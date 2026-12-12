@@ -11,6 +11,7 @@ import {
 import { ReactRenderer } from '../../service/render/react.js';
 import { HelpCard, CommandInfo } from '../../components/ui/HelpCard.js';
 import { featureManager } from '../feature-manager.js';
+import { safeVoid } from '../../utils/safe-async.js';
 
 /**
  * 初始化帮助功能模块
@@ -58,17 +59,23 @@ export async function init() {
           })
         );
 
-        void new SendMessage({
-          message: [
-            new SendTextMessage(helpText),
-            new SendImageMessage(imageBuffer),
-          ],
-        }).reply(message);
+        safeVoid(
+          new SendMessage({
+            message: [
+              new SendTextMessage(helpText),
+              new SendImageMessage(imageBuffer),
+            ],
+          }).reply(message),
+          'features/help/feature.ts'
+        );
       } catch (error) {
         logger.error('[feature.help] Failed to render help info: %s', error);
-        void new SendMessage({
-          message: new SendTextMessage(helpText),
-        }).reply(message);
+        safeVoid(
+          new SendMessage({
+            message: new SendTextMessage(helpText),
+          }).reply(message),
+          'features/help/feature.ts'
+        );
       }
     }
   );

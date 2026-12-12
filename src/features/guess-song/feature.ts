@@ -64,29 +64,46 @@ async function downloadFile(url: string, filePath: string): Promise<void> {
     const client = url.startsWith('https') ? https : http;
     const fileStream = fs.createWriteStream(filePath);
 
+    // 写入流错误需要尽早监听，否则未监听的 error 事件会导致进程退出
+    fileStream.on('error', (error: Error) => {
+      fileStream.close();
+      safeUnlink(filePath)
+        .catch(() => undefined) // 删除不完整的文件
+        .finally(() => reject(new Error(`写入文件失败: ${error.message}`)));
+    });
+
+    fileStream.on('finish', () => {
+      fileStream.close();
+      resolve();
+    });
+
     client
       .get(url, (response: import('http').IncomingMessage) => {
         if (response.statusCode !== 200) {
-          reject(new Error(`下载失败，状态码: ${response.statusCode}`));
+          response.resume();
+          fileStream.close();
+          safeUnlink(filePath)
+            .catch(() => undefined)
+            .finally(() =>
+              reject(new Error(`下载失败，状态码: ${response.statusCode}`))
+            );
           return;
         }
 
+        response.on('error', (error: Error) => {
+          fileStream.destroy();
+          safeUnlink(filePath)
+            .catch(() => undefined)
+            .finally(() => reject(new Error(`响应读取失败: ${error.message}`)));
+        });
+
         response.pipe(fileStream);
-
-        fileStream.on('finish', () => {
-          fileStream.close();
-          resolve();
-        });
-
-        fileStream.on('error', async (error: Error) => {
-          fileStream.close();
-          await safeUnlink(filePath); // 删除不完整的文件
-          reject(new Error(`写入文件失败: ${error.message}`));
-        });
       })
-      .on('error', async (error: Error) => {
-        await safeUnlink(filePath); // 删除不完整的文件
-        reject(new Error(`请求失败: ${error.message}`));
+      .on('error', (error: Error) => {
+        fileStream.close();
+        safeUnlink(filePath) // 删除不完整的文件
+          .catch(() => undefined)
+          .finally(() => reject(new Error(`请求失败: ${error.message}`)));
       });
   });
 }
@@ -438,14 +455,21 @@ async function guessSong(data: Record<string, any>) {
     // 定时timeout后检查记录，如果还在且状态一致就发送答案并删除记录
     setTimeout(() => {
       void (async () => {
-        const gameState = await getGameState(groupId, 'guess-song');
-        if (
-          gameState &&
-          gameState.answer_data.musicId === answer.musicId &&
-          gameState.answer_data.title === answer.title
-        ) {
-          await sendAnswer(message, musicInfo, true);
-          await deleteGameState(groupId, 'guess-song');
+        try {
+          const gameState = await getGameState(groupId, 'guess-song');
+          if (
+            gameState &&
+            gameState.answer_data.musicId === answer.musicId &&
+            gameState.answer_data.title === answer.title
+          ) {
+            await sendAnswer(message, musicInfo, true);
+            await deleteGameState(groupId, 'guess-song');
+          }
+        } catch (error: unknown) {
+          logger.error(
+            '[feature.guess-song] Timeout handler failed: %s',
+            error
+          );
         }
       })();
     }, timeout * 1000);
