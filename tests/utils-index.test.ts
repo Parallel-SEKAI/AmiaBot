@@ -99,9 +99,7 @@ describe('parseCommandLineArgs', () => {
   });
 
   it('引号与位置参数混合时正确分流', () => {
-    const [args, kwargs] = parseCommandLineArgs(
-      'cmd k="a b" j=\'c d\' plain'
-    );
+    const [args, kwargs] = parseCommandLineArgs('cmd k="a b" j=\'c d\' plain');
     expect(args).toEqual(['cmd', 'plain']);
     expect(kwargs).toEqual({ k: 'a b', j: 'c d' });
   });
