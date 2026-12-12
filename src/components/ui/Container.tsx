@@ -1,11 +1,7 @@
 import React from 'react';
 
 type ContainerVariant =
-  | 'primary'
-  | 'secondary'
-  | 'tertiary'
-  | 'error'
-  | 'outline';
+  'primary' | 'secondary' | 'tertiary' | 'error' | 'outline';
 
 interface ContainerProps {
   children: React.ReactNode;
